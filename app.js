@@ -9,7 +9,16 @@ document.addEventListener('DOMContentLoaded', () => {
   'use strict';
 
   const WHATSAPP_PHONE = '5491144941997';
+  const THEME_STORAGE_KEY = 'lq-theme';
+  const THEME_COLORS = {
+    light: '#FFFFFF',
+    dark: '#0B1120'
+  };
 
+  const root = document.documentElement;
+  const themeToggle = document.getElementById('theme-toggle');
+  const themeToggleLabel = document.getElementById('theme-toggle-label');
+  const metaThemeColor = document.getElementById('meta-theme-color');
   const header = document.getElementById('header');
   const menuToggle = document.getElementById('menu-toggle');
   const navMenu = document.getElementById('nav-menu');
@@ -18,6 +27,83 @@ document.addEventListener('DOMContentLoaded', () => {
   const contactForm = document.getElementById('contact-form');
   const formStatus = document.getElementById('form-status');
   const currentYearSpan = document.getElementById('current-year');
+
+  /* 0. Controlador de Tema (Modo Claro / Modo Oscuro Persistente) */
+  let themeTransitionTimer = null;
+
+  const getSavedTheme = () => {
+    try {
+      const saved = localStorage.getItem(THEME_STORAGE_KEY);
+      return saved === 'dark' || saved === 'light' ? saved : null;
+    } catch (e) {
+      return null;
+    }
+  };
+
+  const saveTheme = (theme) => {
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch (e) {
+      // Ignorar si el navegador restringe localStorage
+    }
+  };
+
+  const applyTheme = (theme, { animate = false } = {}) => {
+    const resolvedTheme = theme === 'dark' ? 'dark' : 'light';
+    const isDark = resolvedTheme === 'dark';
+
+    if (animate) {
+      root.classList.add('theme-transitioning');
+      if (themeTransitionTimer) {
+        window.clearTimeout(themeTransitionTimer);
+      }
+      themeTransitionTimer = window.setTimeout(() => {
+        root.classList.remove('theme-transitioning');
+        themeTransitionTimer = null;
+      }, 260);
+    }
+
+    root.setAttribute('data-theme', resolvedTheme);
+
+    if (metaThemeColor) {
+      metaThemeColor.setAttribute('content', THEME_COLORS[resolvedTheme]);
+    }
+
+    if (themeToggle) {
+      const actionLabel = isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
+      themeToggle.setAttribute('aria-pressed', String(isDark));
+      themeToggle.setAttribute('aria-label', actionLabel);
+      themeToggle.setAttribute('title', actionLabel);
+    }
+
+    if (themeToggleLabel) {
+      themeToggleLabel.textContent = isDark ? 'Claro' : 'Oscuro';
+    }
+  };
+
+  const initialTheme = root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  applyTheme(initialTheme);
+
+  if (themeToggle) {
+    themeToggle.addEventListener('click', () => {
+      const currentTheme = root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+      const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
+      saveTheme(nextTheme);
+      applyTheme(nextTheme, { animate: true });
+    });
+  }
+
+  if (window.matchMedia) {
+    const colorSchemeMedia = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleSystemThemeChange = (e) => {
+      if (getSavedTheme() === null) {
+        applyTheme(e.matches ? 'dark' : 'light');
+      }
+    };
+    if (colorSchemeMedia.addEventListener) {
+      colorSchemeMedia.addEventListener('change', handleSystemThemeChange);
+    }
+  }
 
   /* 1. Año dinámico en Footer */
   if (currentYearSpan) {
